@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>職業大風吹小工具</title>
+<style>
+:root {
+  --maroon: #4f1208;
+  --maroon-hover: #6d1d0f;
+  --board: #3a0d06;
+  --board-row: #4b160c;
+  --blush: #f4e6e9;
+  --paper: #fbf8f8;
+  --ink: #2b1a17;
+  --muted: #7a655f;
+  --line: #e3d3d6;
+  --warn: #9a5200;
+  --on-board: #f7ebe8;
+  --on-board-muted: #c9aaa3;
+  --font: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Heiti TC", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font-family: var(--font); font-size: 15px; line-height: 1.6;
+}
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid #1f6feb; outline-offset: 2px; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 28px 20px 110px; }
+
+header h1 { margin: 0; font-size: 30px; line-height: 1.25; letter-spacing: .04em; color: var(--maroon); }
+header p { margin: 6px 0 0; color: var(--muted); max-width: 40em; }
+header { padding-bottom: 18px; border-bottom: 3px solid var(--maroon); margin-bottom: 24px; }
+
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 32px; align-items: start; }
+.sec-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 8px; }
+.sec-head h2 { margin: 0; font-size: 18px; }
+.sec-head .count { color: var(--muted); font-size: 14px; }
+.sec-head .spacer { flex: 1; }
+.btn {
+  border: 1px solid var(--line); background: #fff; border-radius: 6px;
+  padding: 6px 12px; min-height: 36px;
+}
+.btn:hover:not(:disabled) { border-color: var(--maroon); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.primary { background: var(--maroon); border-color: var(--maroon); color: #fff; font-weight: 700; padding: 8px 22px; }
+.btn.primary:hover:not(:disabled) { background: var(--maroon-hover); }
+.btn.link { border: 0; background: none; color: var(--muted); text-decoration: underline; padding: 6px 4px; min-height: 0; }
+
+/* ── 成員清單 ── */
+.members { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.member { border-bottom: 1px solid var(--line); }
+.member.open { background: var(--blush); }
+.m-line {
+  display: grid; grid-template-columns: 8em minmax(0, 1fr) auto 38px; align-items: center; gap: 8px 10px; padding: 8px 6px;
+}
+.m-name { width: 100%; min-height: 38px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; font-weight: 700; }
+.m-name::placeholder { color: #b3a09b; font-weight: 400; }
+.m-roles { display: flex; flex-wrap: wrap; gap: 6px; }
+.m-roles.dim { opacity: .4; }
+.chip {
+  min-height: 34px; padding: 0 10px; border: 1px solid #cdbcc0; border-radius: 6px; background: #fff; color: var(--muted);
+  --rc: #888; --rcbg: transparent;
+}
+.chip:hover { border-color: var(--rc); }
+.chip[aria-pressed="true"] { background: var(--rcbg); border-color: var(--rc); border-width: 2px; color: var(--ink); font-weight: 700; padding: 0 9px; }
+.m-lock {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 34px; padding: 0 9px; border-radius: 6px;
+  border: 1px solid #cdbcc0; background: #fff; color: var(--muted); white-space: nowrap;
+}
+.m-lock:hover { border-color: var(--maroon); color: var(--maroon); }
+.m-lock.on { background: var(--maroon); border-color: var(--maroon); color: #fff; font-weight: 700; font-size: 13px; }
+.m-del { width: 38px; height: 38px; border: 0; background: none; border-radius: 6px; color: var(--muted); }
+.m-del:hover { color: #b3261e; background: rgba(179,38,30,.08); }
+.m-lockpanel { padding: 2px 10px 14px; }
+.m-lockpanel[hidden] { display: none; }
+.lock-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.lock-row .lock-title { font-weight: 700; display: inline-flex; align-items: center; gap: 6px; }
+.lock-row label { display: inline-flex; align-items: center; gap: 6px; }
+select { min-height: 36px; padding: 2px 8px; border: 1px solid #cdbcc0; border-radius: 6px; background: #fff; }
+.hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+.m-status { min-height: 1.4em; margin: 6px 0 8px; }
+
+/* ── 隊伍面板 ── */
+.board { position: sticky; top: 16px; background: var(--board); color: var(--on-board); padding: 18px 16px 16px; border-radius: 6px; }
+.board-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
+.board-head h2 { margin: 0; font-size: 18px; letter-spacing: .06em; }
+.board-head .count { color: var(--on-board-muted); font-size: 14px; }
+.slots { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.slot {
+  display: grid; grid-template-columns: 4px 2.6em minmax(0, 1fr) 36px; align-items: center; gap: 10px;
+  min-height: 54px; padding: 4px 4px 4px 0; background: var(--board-row); border-radius: 4px; overflow: hidden;
+}
+.slot::before { content: ""; align-self: stretch; background: var(--rc); }
+.slot-key { font-weight: 800; font-size: 18px; letter-spacing: .02em; }
+.slot-who { min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.slot-name { font-size: 18px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slot-job { font-size: 13px; color: var(--on-board-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slot.empty .slot-name { color: var(--on-board-muted); font-weight: 400; }
+.slot.rolling .slot-name { color: var(--on-board-muted); }
+.slot.landed { animation: land .35s ease-out; }
+@keyframes land { from { background: #7a2a19; } to { background: var(--board-row); } }
+.slot-lock { width: 34px; height: 34px; border: 0; border-radius: 4px; background: none; color: var(--on-board-muted); display: grid; place-items: center; }
+.slot-lock:hover:not(:disabled) { background: rgba(255,255,255,.1); color: #fff; }
+.slot-lock[aria-pressed="true"] { color: #ffd37a; }
+.slot-lock:disabled { visibility: hidden; }
+.board-actions { display: flex; gap: 10px; margin-top: 14px; align-items: center; }
+.board .btn { background: transparent; border-color: #7b4a3f; color: var(--on-board); }
+.board .btn:hover:not(:disabled) { border-color: #fff; }
+.board .btn.primary { background: #fff; border-color: #fff; color: var(--maroon); }
+.board .btn.primary:hover:not(:disabled) { background: #f0dcd8; }
+.board-actions .status { margin-left: auto; font-size: 13px; color: var(--on-board-muted); }
+.notes { margin-top: 12px; font-size: 14px; color: var(--on-board-muted); }
+.notes p { margin: 4px 0; }
+.notes strong { color: var(--on-board); }
+
+.warns { margin: 12px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--warn); }
+.warns li + li { margin-top: 2px; }
+
+.mobile-bar { display: none; }
+@media (max-width: 860px) {
+  .grid { grid-template-columns: 1fr; gap: 28px; }
+  .board { position: static; }
+  .mobile-bar {
+    display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    background: rgba(251,248,248,.96); border-top: 1px solid var(--line);
+  }
+  .mobile-bar .btn { flex: 1; min-height: 46px; font-size: 17px; }
+  .m-line { grid-template-columns: minmax(0, 1fr) auto 38px; grid-template-areas: "name lock del" "roles roles roles"; }
+  .m-name { grid-area: name; }
+  .m-lock { grid-area: lock; }
+  .m-del { grid-area: del; }
+  .m-roles { grid-area: roles; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slot.landed { animation: none; }
+}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cubic+11&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
+<style>
+/* ═══ 像素 JRPG 美術 ═══ */
+:root{--maroon:#ffd75e;--paper:#17111f;--ink:#f6f3e8;--muted:#b9b6d6;--line:#4a5299;--warn:#ffb45e;
+ --board-row:#0b1033;--on-board:#f6f3e8;--on-board-muted:#aeb4e0;--font:"Cubic 11","DotGothic16","Noto Sans TC",monospace}
+body{color-scheme:dark;background:#17111f;font-size:16px}
+:focus-visible{outline:3px solid #6ff0ff}
+header{text-align:center;border:0;padding:0;margin-bottom:14px}
+header h1{font-weight:400;font-size:34px;text-shadow:3px 3px 0 #8a2c1c,6px 6px 0 #000}
+header p{margin:10px auto 0}
+.tavern{display:block;width:100%;height:auto;aspect-ratio:240/96;min-height:200px;object-fit:cover;image-rendering:pixelated;
+ margin:0 0 28px;border:4px solid #f6f3e8;box-shadow:0 0 0 4px #000,0 10px 0 4px rgba(0,0,0,.4)}
+.grid>section,.board{background:linear-gradient(#24358a,#0e1445);border:4px solid #f6f3e8;border-radius:8px;box-shadow:0 0 0 4px #000}
+.grid>section{padding:16px 14px}
+.sec-head{flex-wrap:wrap}
+.sec-head h2,.board-head h2{font-weight:400;color:#ffd75e;text-shadow:2px 2px 0 #000}
+.btn,.chip,.m-lock,.m-name,select{border:2px solid #aeb4e0;border-radius:2px;background:#0b1033;color:#f6f3e8}
+.btn,.chip,.m-lock{box-shadow:0 3px 0 #000}
+.btn:active:not(:disabled),.chip:active,.m-lock:active{transform:translateY(3px);box-shadow:none}
+.btn:hover:not(:disabled),.m-lock:hover{border-color:#ffd75e;color:#ffd75e}
+.btn.link{border:0;background:none;box-shadow:none}
+.btn.primary,.board .btn.primary{background:#ffd75e;border-color:#fff3bd;color:#3a1c05}
+.btn.primary:hover:not(:disabled),.board .btn.primary:hover:not(:disabled){background:#ffe694;color:#3a1c05}
+.chip[aria-pressed="true"]{background:var(--rc);border-color:#fff;color:#fff;text-shadow:1px 1px 0 #000}
+.chip[aria-pressed="true"]::before{content:"▶ ";font-size:10px}
+.m-lock.on{background:#ffd75e;color:#3a1c05}
+.m-name::placeholder{color:#8288b8}
+.member.open{background:rgba(255,255,255,.08)}
+.members,.member{border-style:dashed}
+.slot{border:2px solid #4a5299;border-radius:2px}
+.slot::before{grid-row:1}
+.slot.rolling{border-color:#ffd75e}
+.mobile-bar{border-top:4px solid #f6f3e8}
+.grid{grid-template-columns:minmax(0,1fr);gap:28px}
+.board{position:static}
+@media (max-width:860px){.mobile-bar{background:#0e1445}header h1{font-size:26px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>職業大風吹小工具</h1>
+    <p id="lede"></p>
+  </header>
+
+  <canvas class="tavern" id="tavern" width="240" height="96" role="img" aria-label="酒館裡，坦克、補師、輸出三位冒險者正被手指輪流點名"></canvas>
+
+  <main class="grid">
+    <aside class="board" id="board" aria-labelledby="board-h">
+      <div class="board-head">
+        <h2 id="board-h">隊伍</h2>
+        <span class="count" id="board-count"></span>
+      </div>
+      <ol class="slots" id="slots"></ol>
+      <div class="notes" id="notes" aria-live="polite"></div>
+      <div class="board-actions">
+        <button type="button" class="btn primary" id="draw">抽籤</button>
+        <button type="button" class="btn" id="copy">複製結果</button>
+        <span class="status" id="status" aria-live="polite"></span>
+      </div>
+    </aside>
+
+    <section aria-labelledby="members-h">
+      <div class="sec-head">
+        <h2 id="members-h">成員</h2>
+        <span class="count" id="member-count"></span>
+        <span class="spacer"></span>
+        <button type="button" class="btn link" id="clear-all">清空名單</button>
+        <button type="button" class="btn" id="import-btn">匯入</button>
+        <button type="button" class="btn" id="export-btn">匯出</button>
+        <button type="button" class="btn" id="add-member">新增成員</button>
+        <input type="file" id="import-file" accept=".json,application/json" hidden>
+      </div>
+      <p class="hint m-status" id="m-status" aria-live="polite"></p>
+      <ul class="members" id="members"></ul>
+      <ul class="warns" id="warns"></ul>
+    </section>
+
+  </main>
+
+</div>
+
+<div class="mobile-bar"><button type="button" class="btn primary" id="draw-m">抽籤</button></div>
+
+<script>
+'use strict';
+
+/* ═══════════════ CORE-START ═══════════════ */
+
+function buildCatalog(roles) {
+  const warnings = [], out = [], slots = [], slotRole = new Map(), roleById = new Map();
+  roles.forEach((r, i) => {
+    const id = r && r.id != null ? String(r.id).trim() : '';
+    if (!id || roleById.has(id)) { warnings.push(`第 ${i + 1} 個職能的 id 空白或重複,已略過`); return; }
+    const role = { id, label: String(r.label || id), color: r.color || '#6c7a89', slots: [] };
+    (Array.isArray(r.slots) ? r.slots : []).forEach(s => {
+      s = String(s).trim();
+      if (!s) return;
+      if (slotRole.has(s)) { warnings.push(`位置「${s}」重複,已略過`); return; }
+      slotRole.set(s, id); role.slots.push(s); slots.push({ key: s, roleId: id });
+    });
+    if (!role.slots.length) warnings.push(`「${role.label}」沒有位置,不會被排入`);
+    roleById.set(id, role); out.push(role);
+  });
+  if (!slots.length) throw new Error('沒有任何位置');
+  return { roles: out, slots, slotRole, roleById, maxMembers: slots.length, warnings };
+}
+
+// 鎖定位置 > 鎖定職能 > 勾選的職能
+function eligibleSlots(m, cat) {
+  const lock = m.lock || {};
+  if (lock.slot && cat.slotRole.has(lock.slot)) return [lock.slot];
+  if (lock.role && cat.roleById.has(lock.role)) return cat.roleById.get(lock.role).slots.slice();
+  const ids = new Set((m.roles || []).filter(r => cat.roleById.has(r)));
+  return cat.slots.filter(s => ids.has(s.roleId)).map(s => s.key);
+}
+
+function shuffle(a, rng) {
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; }
+  return a;
+}
+
+// 在「人數最多的所有分配」裡均勻隨機挑一種(人數 ≤ 9 時枚舉,否則用隨機順序的匈牙利法)
+function pickRandomMatching(elig, S, k, rng) {
+  const n = elig.length;
+  if (n <= 9) {
+    const used = new Array(S).fill(false), cur = new Array(n).fill(-1);
+    let count = 0, pick = null;
+    (function rec(i, assigned, skipsLeft) {
+      if (i === n) {
+        if (assigned === k) { count++; if (rng() * count < 1) pick = cur.slice(); }
+        return;
+      }
+      for (const s of elig[i]) {
+        if (used[s]) continue;
+        used[s] = true; cur[i] = s;
+        rec(i + 1, assigned + 1, skipsLeft);
+        used[s] = false; cur[i] = -1;
+      }
+      if (skipsLeft > 0) rec(i + 1, assigned, skipsLeft - 1);
+    })(0, 0, n - k);
+    return pick;
+  }
+  const adj = elig.map(a => shuffle(a.slice(), rng)), matchSlot = new Array(S).fill(-1);
+  const tryK = (u, seen) => {
+    for (const s of adj[u]) {
+      if (seen[s]) continue;
+      seen[s] = true;
+      if (matchSlot[s] < 0 || tryK(matchSlot[s], seen)) { matchSlot[s] = u; return true; }
+    }
+    return false;
+  };
+  shuffle(Array.from({ length: n }, (_, i) => i), rng).forEach(u => tryK(u, new Array(S).fill(false)));
+  const pick = new Array(n).fill(-1);
+  matchSlot.forEach((u, s) => { if (u >= 0) pick[u] = s; });
+  return pick;
+}
+
+function drawAssignment(members, cat, rng) {
+  const idx = new Map(cat.slots.map((s, i) => [s.key, i]));
+  const elig = members.map(m => eligibleSlots(m, cat).map(k => idx.get(k)));
+  const n = members.length, S = cat.slots.length;
+  const matchSlot = new Array(S).fill(-1);
+  const tryK = (u, seen) => {
+    for (const s of elig[u]) {
+      if (seen[s]) continue;
+      seen[s] = true;
+      if (matchSlot[s] < 0 || tryK(matchSlot[s], seen)) { matchSlot[s] = u; return true; }
+    }
+    return false;
+  };
+  let k = 0;
+  for (let u = 0; u < n; u++) if (tryK(u, new Array(S).fill(false))) k++;
+  const pick = pickRandomMatching(elig, S, k, rng);
+  const assigned = new Map(), unassigned = [];
+  members.forEach((m, u) => {
+    if (pick[u] >= 0) { assigned.set(m.id, cat.slots[pick[u]].key); return; }
+    const e = eligibleSlots(m, cat);
+    const locked = m.lock && (m.lock.slot || m.lock.role);
+    unassigned.push({
+      id: m.id,
+      reason: e.length
+        ? `可出的位置(${e.join('、')})已被其他人佔滿` + (locked ? ',可能是鎖定衝突' : '')
+        : '沒有可出的職能(請勾選職能,或檢查鎖定)',
+    });
+  });
+  return { size: k, assigned, unassigned };
+}
+
+// 整理成員清單
+function normalizeMember(raw, cat, id) {
+  const roleKey = v => {
+    v = String(v == null ? '' : v).trim();
+    if (cat.roleById.has(v)) return v;
+    const hit = cat.roles.find(r => r.label === v);
+    return hit ? hit.id : '';
+  };
+  const rawLock = (raw && raw.lock) || {};
+  const roles = [];
+  (Array.isArray(raw && raw.roles) ? raw.roles : []).forEach(v => { const k = roleKey(v); if (k && !roles.includes(k)) roles.push(k); });
+  const lock = { role: roleKey(rawLock.role), slot: String(rawLock.slot || '').trim() };
+  if (lock.slot && !cat.slotRole.has(lock.slot)) lock.slot = '';
+  if (lock.role && lock.slot && cat.slotRole.get(lock.slot) !== lock.role) lock.role = '';
+  return { id, name: String((raw && raw.name) || '').slice(0, 16), roles, lock };
+}
+
+/* ═══════════════ CORE-END ═══════════════ */
+
+(() => {
+  const ROLES = [
+    { id: 'T',  label: '坦克',     color: '#4a78c2', slots: ['MT', 'ST'] },
+    { id: 'H1', label: '純補',     color: '#43a06a', slots: ['H1'] },
+    { id: 'H2', label: '盾補',     color: '#2f9a9a', slots: ['H2'] },
+    { id: 'M',  label: '近戰',     color: '#c0483d', slots: ['D1', 'D2'] },
+    { id: 'P',  label: '遠程物理', color: '#d08a2e', slots: ['D3'] },
+    { id: 'C',  label: '法系',     color: '#8a5ab5', slots: ['D4'] },
+  ];
+  const TITLE = '職業大風吹小工具';
+  const STORE_KEY = 'raid-draw-v2';
+
+  const catalog = buildCatalog(ROLES);
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const rng = () => { try { return crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296; } catch (e) { return Math.random(); } };
+  const reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const rgba = (hex, a) => {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex));
+    if (!m) return 'transparent';
+    const n = parseInt(m[1], 16);
+    return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
+  };
+  const ICON = {
+    x: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    lock: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor"/><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
+    unlock: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 7V5a3 3 0 0 1 5.7-1.3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  };
+
+  let members = [], nextId = 1, lockOpenId = null, result = null, drawing = false;
+
+  /* ── 資料 ── */
+  const blankMember = () => ({ id: nextId++, name: '', roles: [], lock: { role: '', slot: '' } });
+  function resetMembers() {
+    members = [];
+    for (let i = 0; i < catalog.maxMembers; i++) members.push(blankMember());
+  }
+  function save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify({ members, nextId })); } catch (e) { /* 無痕模式等,忽略 */ }
+  }
+  function load() {
+    try {
+      const d = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+      if (d && Array.isArray(d.members)) {
+        members = d.members.map((m, i) => normalizeMember(m, catalog, Number(m.id) || i + 1));
+        nextId = Math.max(Number(d.nextId) || 1, ...members.map(m => m.id + 1), 1);
+      }
+    } catch (e) { members = []; }
+    if (!members.length) resetMembers();
+  }
+  const isActive = m => m.name.trim() || m.roles.length || m.lock.role || m.lock.slot;
+  const participants = () => members.filter(isActive);
+  const displayName = m => m.name.trim() || `成員 ${members.indexOf(m) + 1}`;
+  const byId = id => members.find(m => m.id === id);
+  const roleStyle = r => `--rc:${esc(r.color)};--rcbg:${rgba(r.color, .18)}`;
+  const assignedTo = key => {
+    if (!result) return null;
+    const hit = [...result.assigned.entries()].find(([, k]) => k === key);
+    return hit ? byId(hit[0]) || null : null;
+  };
+
+  function invalidate() { // 初始化抽選結果
+    result = null; save(); renderMembers(); renderBoard();
+  }
+
+  function setStatus(el, text) {
+    el.textContent = text;
+    clearTimeout(el._t);
+    if (text) el._t = setTimeout(() => { el.textContent = ''; }, 3500);
+  }
+
+  /* ── 成員清單 ── */
+  function lockOptions(m) {
+    const slotRoleId = m.lock.slot ? catalog.slotRole.get(m.lock.slot) : null;
+    const roleOpts = catalog.roles.filter(r => r.slots.length && (!slotRoleId || r.id === slotRoleId))
+      .map(r => `<option value="${esc(r.id)}"${m.lock.role === r.id ? ' selected' : ''}>${esc(r.label)}</option>`).join('');
+    const slotOpts = catalog.roles.filter(r => r.slots.length && (!m.lock.role || r.id === m.lock.role)).map(r =>
+      `<optgroup label="${esc(r.label)}">${r.slots.map(s => `<option value="${esc(s)}"${m.lock.slot === s ? ' selected' : ''}>${esc(s)}</option>`).join('')}</optgroup>`).join('');
+    return { roleOpts, slotOpts };
+  }
+
+  function memberHTML(m, i) {
+    const open = lockOpenId === m.id, locked = !!(m.lock.role || m.lock.slot);
+    const lockRoleLabel = m.lock.role ? catalog.roleById.get(m.lock.role).label : '';
+    const lockText = [lockRoleLabel, m.lock.slot].filter(Boolean).join('·');
+    const { roleOpts, slotOpts } = lockOptions(m);
+    const chips = catalog.roles.filter(r => r.slots.length).map(r =>
+      `<button type="button" class="chip" style="${roleStyle(r)}" data-act="chip" data-id="${m.id}" data-role="${esc(r.id)}" data-fk="chip:${m.id}:${esc(r.id)}" aria-pressed="${m.roles.includes(r.id)}">${esc(r.label)}</button>`).join('');
+    return `
+    <li class="member${open ? ' open' : ''}" data-id="${m.id}">
+      <div class="m-line">
+        <input class="m-name" data-act="name" data-id="${m.id}" data-fk="name:${m.id}" value="${esc(m.name)}" placeholder="成員 ${i + 1}" maxlength="16" autocomplete="off" aria-label="成員 ${i + 1} 的名稱">
+        <div class="m-roles${locked ? ' dim' : ''}" role="group" aria-label="${esc(displayName(m))} 能出的職能"${locked ? ' title="已鎖定,以鎖定為準"' : ''}>${chips}</div>
+        <button type="button" class="m-lock${locked ? ' on' : ''}" data-act="lock-toggle" data-id="${m.id}" data-fk="lt:${m.id}" aria-expanded="${open}" aria-controls="lock-${m.id}"
+          aria-label="${esc(displayName(m))} 的鎖定設定" title="鎖定職能或位置">${ICON.lock}${locked ? esc(lockText) : ''}</button>
+        <button type="button" class="m-del" data-act="del" data-id="${m.id}" data-fk="del:${m.id}" aria-label="移除 ${esc(displayName(m))}">${ICON.x}</button>
+      </div>
+      <div class="m-lockpanel" id="lock-${m.id}"${open ? '' : ' hidden'}>
+        <div class="lock-row">
+          <span class="lock-title">${ICON.lock}鎖定</span>
+          <label>職能 <select data-act="lock-role" data-id="${m.id}" data-fk="lr:${m.id}"><option value="">不鎖定</option>${roleOpts}</select></label>
+          <label>位置 <select data-act="lock-slot" data-id="${m.id}" data-fk="ls:${m.id}"><option value="">不指定</option>${slotOpts}</select></label>
+        </div>
+        <p class="hint">鎖定後只會抽到指定的職能或位置,上面勾選的職能會被忽略。只鎖職能 = 位置在該職能內隨機;鎖位置 = 固定在那個位置。</p>
+      </div>
+    </li>`;
+  }
+
+  const countText = () => `${participants().length} 人參加 / 上限 ${catalog.maxMembers}`;
+  function renderMembers() {
+    const active = document.activeElement, fk = active && active.dataset ? active.dataset.fk : null;
+    $('#members').innerHTML = members.map(memberHTML).join('');
+    $('#member-count').textContent = countText();
+    $('#add-member').disabled = members.length >= catalog.maxMembers;
+    if (fk) { const el = document.querySelector(`[data-fk="${CSS.escape(fk)}"]`); if (el) el.focus(); }
+  }
+
+  /* ── 隊伍面板 ── */
+  function slotRowHTML(slot) {
+    const role = catalog.roleById.get(slot.roleId), m = assignedTo(slot.key);
+    const locked = m && m.lock.slot === slot.key;
+    return `
+      <li class="slot${m ? '' : ' empty'}" data-slot="${esc(slot.key)}" style="${roleStyle(role)}">
+        <span class="slot-key">${esc(slot.key)}</span>
+        <span class="slot-who">
+          <span class="slot-name">${m ? esc(displayName(m)) : '—'}</span>
+          <span class="slot-job">${esc(role.label)}${!m && result ? '(空缺)' : ''}</span>
+        </span>
+        <button type="button" class="slot-lock" data-slot="${esc(slot.key)}" aria-pressed="${!!locked}" ${m ? '' : 'disabled'}
+          aria-label="${m ? (locked ? `解除 ${esc(displayName(m))} 的位置鎖定` : `把 ${esc(displayName(m))} 鎖定在 ${esc(slot.key)}`) : ''}"
+          title="${locked ? '已鎖定,重抽時不會換位置(點一下解除)' : '鎖定在這個位置,重抽時保留'}">${locked ? ICON.lock : ICON.unlock}</button>
+      </li>`;
+  }
+
+  function renderBoard() {
+    $('#slots').innerHTML = catalog.slots.map(slotRowHTML).join('');
+    const notes = [];
+    if (result) {
+      $('#board-count').textContent = `已排入 ${result.assigned.size} / ${catalog.slots.length}`;
+      result.unassigned.forEach(u => {
+        const m = byId(u.id);
+        if (m) notes.push(`<p><strong>未排入:${esc(displayName(m))}</strong>,${esc(u.reason)}</p>`);
+      });
+      if (!result.unassigned.length && result.assigned.size < catalog.slots.length) {
+        notes.push(`<p>人數不足,有 ${catalog.slots.length - result.assigned.size} 個位置空缺。</p>`);
+      }
+    } else {
+      $('#board-count').textContent = `${participants().length} 人 / ${catalog.slots.length} 位`;
+      notes.push('<p>設定好成員後按「抽籤」。名單或職能一有變動,舊的結果就會清掉。</p>');
+    }
+    $('#notes').innerHTML = notes.join('');
+    $('#copy').disabled = !result || drawing;
+    $('#draw').textContent = result ? '重新抽籤' : '抽籤';
+    $('#draw-m').textContent = $('#draw').textContent;
+    $('#draw').disabled = $('#draw-m').disabled = drawing;
+  }
+
+  function draw() {
+    if (drawing) return;
+    const ps = participants();
+    if (!ps.length) { setStatus($('#status'), '先輸入成員並勾選職能'); return; }
+    result = drawAssignment(ps, catalog, rng);
+    if (window.matchMedia && matchMedia('(max-width: 860px)').matches) {
+      $('#board').scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
+    }
+    if (reduceMotion()) { renderBoard(); return; }
+    drawing = true;
+    renderBoard();
+    const names = ps.map(displayName);
+    const rows = [...document.querySelectorAll('#slots .slot')];
+    rows.forEach((row, i) => {
+      row.classList.add('rolling');
+      const nameEl = row.querySelector('.slot-name'), jobEl = row.querySelector('.slot-job');
+      jobEl.textContent = '';
+      const t = setInterval(() => { nameEl.textContent = names[Math.floor(Math.random() * names.length)]; }, 60);
+      setTimeout(() => {
+        clearInterval(t);
+        const tmp = document.createElement('div');
+        tmp.innerHTML = slotRowHTML(catalog.slots[i]);
+        const fresh = tmp.firstElementChild;
+        fresh.classList.add('landed');
+        row.replaceWith(fresh);
+        if (i === rows.length - 1) { drawing = false; renderBoard(); }
+      }, 450 + i * 120);
+    });
+  }
+
+  function resultText() {
+    const lines = [`${TITLE} 結果`];
+    catalog.slots.forEach(s => {
+      const m = assignedTo(s.key);
+      lines.push(m ? `${s.key}  ${displayName(m)}` : `${s.key}  —(空缺)`);
+    });
+    result.unassigned.forEach(u => { const m = byId(u.id); if (m) lines.push(`未排入:${displayName(m)}`); });
+    return lines.join('\n');
+  }
+
+  async function copyResult() {
+    if (!result) return;
+    const text = resultText(), st = $('#status');
+    try { await navigator.clipboard.writeText(text); setStatus(st, '已複製'); return; } catch (e) { /* 改用備援 */ }
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); setStatus(st, '已複製'); } catch (e) { setStatus(st, '複製失敗,請手動選取'); }
+    ta.remove();
+  }
+
+  /* ── 匯入 / 匯出 ── */
+  function exportMembers() {
+    const list = participants();
+    const st = $('#m-status');
+    if (!list.length) { setStatus(st, '沒有可匯出的成員'); return; }
+    const data = { app: 'job-shuffle', version: 1, members: list.map(m => ({ name: m.name, roles: m.roles, lock: { role: m.lock.role, slot: m.lock.slot } })) };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'job-shuffle-members.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    setStatus(st, `已匯出 ${list.length} 位成員`);
+  }
+
+  function importMembers(text) {
+    const st = $('#m-status');
+    let data;
+    try { data = JSON.parse(text); } catch (e) { setStatus(st, '匯入失敗:不是有效的 JSON 檔'); return; }
+    const arr = Array.isArray(data) ? data : data && data.members;
+    if (!Array.isArray(arr) || !arr.length) { setStatus(st, '匯入失敗:找不到成員資料(members)'); return; }
+    if (participants().length && !confirm('匯入會取代目前的成員名單,繼續?')) return;
+    const cut = Math.max(0, arr.length - catalog.maxMembers);
+    nextId = 1;
+    members = arr.slice(0, catalog.maxMembers).map(m => normalizeMember(m, catalog, nextId++));
+    lockOpenId = null;
+    invalidate();
+    setStatus(st, `已匯入 ${members.length} 位成員` + (cut ? `(超過上限 ${catalog.maxMembers} 人,最後 ${cut} 位未匯入)` : ''));
+  }
+
+  /* ── 事件 ── */
+  $('#members').addEventListener('input', e => {
+    const t = e.target;
+    if (t.dataset.act !== 'name') return;
+    const m = byId(Number(t.dataset.id));
+    if (!m) return;
+    m.name = t.value; save();
+    $('#member-count').textContent = countText();
+    renderBoard();
+  });
+  $('#members').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.dataset.act === 'name') {
+      const first = e.target.closest('.member').querySelector('.chip');
+      if (first) first.focus();
+    }
+  });
+  $('#members').addEventListener('click', e => {
+    const t = e.target.closest('[data-act]');
+    if (!t) return;
+    const id = Number(t.dataset.id), m = byId(id);
+    if (!m) return;
+    switch (t.dataset.act) {
+      case 'lock-toggle': lockOpenId = lockOpenId === id ? null : id; renderMembers(); break;
+      case 'del':
+        members = members.filter(x => x.id !== id);
+        if (lockOpenId === id) lockOpenId = null;
+        invalidate(); break;
+      case 'chip': {
+        const r = t.dataset.role;
+        m.roles = m.roles.includes(r) ? m.roles.filter(x => x !== r) : m.roles.concat(r);
+        invalidate(); break;
+      }
+    }
+  });
+  $('#members').addEventListener('change', e => {
+    const t = e.target, act = t.dataset.act;
+    if (act !== 'lock-role' && act !== 'lock-slot') return;
+    const m = byId(Number(t.dataset.id));
+    if (!m) return;
+    if (act === 'lock-role') {
+      m.lock.role = t.value;
+      if (m.lock.role && m.lock.slot && catalog.slotRole.get(m.lock.slot) !== m.lock.role) m.lock.slot = '';
+    } else {
+      m.lock.slot = t.value;
+      if (m.lock.slot && m.lock.role && catalog.slotRole.get(m.lock.slot) !== m.lock.role) m.lock.role = '';
+    }
+    invalidate();
+  });
+  $('#slots').addEventListener('click', e => {
+    const t = e.target.closest('.slot-lock');
+    if (!t || !result || drawing) return;
+    const key = t.dataset.slot, m = assignedTo(key);
+    if (!m) return;
+    m.lock = m.lock.slot === key ? { role: '', slot: '' } : { role: '', slot: key };
+    save(); renderMembers(); renderBoard();
+  });
+  $('#add-member').addEventListener('click', () => {
+    if (members.length >= catalog.maxMembers) return;
+    const m = blankMember(); members.push(m);
+    save(); renderMembers(); renderBoard();
+    const el = document.querySelector(`[data-fk="name:${m.id}"]`); if (el) el.focus();
+  });
+  $('#clear-all').addEventListener('click', () => {
+    if (!confirm('清空所有成員、職能與鎖定?')) return;
+    resetMembers(); lockOpenId = null; invalidate();
+  });
+  $('#export-btn').addEventListener('click', exportMembers);
+  $('#import-btn').addEventListener('click', () => $('#import-file').click());
+  $('#import-file').addEventListener('change', e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const rd = new FileReader();
+    rd.onload = () => importMembers(String(rd.result));
+    rd.readAsText(f);
+    e.target.value = '';
+  });
+  $('#draw').addEventListener('click', draw);
+  $('#draw-m').addEventListener('click', draw);
+  $('#copy').addEventListener('click', copyResult);
+
+  /* ── 啟動 ── */
+  document.title = TITLE;
+  const n = catalog.slots.length;
+  // $('#lede').textContent = `勾選每個人能出的職能,按「抽籤」分配 ${catalog.slots.map(s => s.key).join('、')}(共 ${n} 位)。不滿 ${n} 人也能抽,可以事先鎖定某人的職能或位置。`;
+  $('#warns').innerHTML = catalog.warnings.map(w => `<li>⚠ ${esc(w)}</li>`).join('');
+  load();
+  renderMembers();
+  renderBoard();
+})();
+</script>
+<script>
+/* ═══ 酒館場景(240×96 像素畫布) ═══ */
+(() => {
+  const cv = document.getElementById('tavern'), g = cv.getContext('2d');
+  const R = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  const C = { k:'#140c14', s:'#f2c39a', w:'#f4f1e6', g:'#9aa6b8', d:'#5b6478', b:'#4a78c2', B:'#2c4a86',
+    y:'#ffd75e', n:'#43a06a', r:'#c0483d', R:'#7e2a28', o:'#8b5a2b', h:'#e7a84b', c:'#7ff5d0' };
+  const sprite = (rows, x, y) => rows.forEach((row, j) => [...row].forEach((p, i) => C[p] && R(C[p], x + i, y + j, 1, 1)));
+  // 坦克:全罩頭盔 + 大盾
+  const TANK = ['.......rr.......','......rrr.......','....kkkkkkk.....','...kgggggggk....','...kgkkkkkgk....','...kgsksksgk....',
+    '...kggsssggk....','..kkkdgggdkkk...','kkkkkkbbbbbkgk..','kyyyyykbbbbkggk.','kybbbykbyybkggk.','kyyyyykbyybksk..',
+    'kybbbykyyyyk....','.kyyykBBBBBk....','..kyk.kgkkgk....','...k..kgk.kgk...','.....kdk..kdk...','....kkkk..kkkk..'];
+  // 補師:白兜帽長袍 + 法杖
+  const HEAL = ['.............cc.','............cccc','.....kkkk....cc.','....kwwwwk...o..','...kwnnnnwk..o..','..kwnhhhhnwk.o..',
+    '..kwhsssshwk.o..','..kwhksskhwk.o..','...kwsssswk..o..','...kwnwwnwk..o..','..kwwnwwnwwkso..','..kwkwnnwkwkko..',
+    '..kskwnnwk...o..','...kwwnnwwk..o..','...kwwnnwwk..o..','..kwwwnnwwwk.o..','..knnnnnnnnk.o..','...kkk..kkk..o..'];
+  // 輸出:紅圍巾劍士 + 長劍
+  const DPS = ['..............w.','.....k.k.....wg.','....khkhkk...wg.','...khhhhhhk..wg.','..khhhhhhhk..wg.','..khsssshhk..wg.',
+    '...ksksksk...wg.','...kssssk....wg.','..rrrrrrrr...wg.','.rrkRRRRk...yyyy','rr.kRRRRRkkksso.','r..kRkRRRk...o..',
+    '...ksyyyyk......','....kRRRRk......','....kdk.kdk.....','....kdk..kdk....','...kook..kook...','...kkk....kkk...'];
+  const HAND = ['...kkkkk...','...kbbbk...','...kwwwk...','.kkwwwwwkk.','kwwwwwwwwwk','kwwkwwkwwwk','kwwkwwkwwwk',
+    '.kkkwwkkkk.','...kwwk....','...kwwk....','...kwwk....','....kk.....'];
+  const MARK = { '!':['yy','yy','yy','yy','yy','..','yy','yy'], '?':['.yyy.','yy.yy','...yy','..yy.','.yy..','.....','.yy..','.yy..'] };
+
+  function room(t) {
+    R('#4a2a1e', 0, 0, 240, 72);
+    for (let x = 0; x < 240; x += 12) R('#38201a', x, 0, 1, 72);
+    R('#24130f', 0, 0, 240, 6); R('#24130f', 0, 30, 240, 3);
+    [4, 92, 146, 232].forEach(x => { R('#2a1611', x, 0, 5, 72); R('#6b4128', x, 0, 1, 72); });
+    // 夜窗與月亮
+    R('#1b0f0c', 103, 8, 34, 21); R('#1d2c62', 105, 10, 30, 17); R('#fff1b8', 126, 12, 5, 5); R('#1d2c62', 128, 11, 4, 4);
+    [[109,13],[117,21],[113,23]].forEach(([x,y]) => R('#cfd8ff', x, y, 1, 1));
+    R('#6b4128', 119, 10, 2, 17); R('#6b4128', 105, 18, 30, 2);
+    // 酒架
+    [[14,18],[14,44],[180,18],[180,44]].forEach(([x,y], n) => {
+      ['#6fbf73','#c0483d','#d9a441','#6f8fd9','#a96fbf','#d9a441'].forEach((c, i) => {
+        const col = i * 7 + x + 2, k = ['#6fbf73','#c0483d','#d9a441','#6f8fd9'][(i + n) % 4];
+        R(k, col, y - 8, 5, 8); R(k, col + 1, y - 11, 3, 3); R('#fff', col + 1, y - 7, 1, 3);
+      });
+      R('#8b5a2b', x, y, 46, 3); R('#24130f', x, y + 3, 46, 1);
+    });
+    // 酒桶
+    [8, 214].forEach(x => { R('#8b5a2b', x, 54, 18, 22); R('#a8713a', x + 3, 54, 4, 22); R('#3b3b47', x, 58, 18, 2); R('#3b3b47', x, 70, 18, 2); });
+    // 地板
+    R('#6e452a', 0, 72, 240, 24);
+    for (let y = 72; y < 96; y += 6) { R('#4f2f1d', 0, y, 240, 1); for (let x = (y % 12) * 3; x < 240; x += 36) R('#4f2f1d', x, y, 1, 6); }
+    // 燭火(閃爍)
+    [68, 171].forEach((x, i) => {
+      const f = Math.floor(t / 180 + i) % 2;
+      g.fillStyle = 'rgba(255,180,70,.13)';
+      [13, 8].forEach(r => { g.beginPath(); g.arc(x + 1, 35, r + f, 0, 7); g.fill(); });
+      R('#f4f1e6', x, 38, 3, 6); R('#8b5a2b', x - 2, 44, 7, 2); R('#ff8a2a', x, 33 - f, 3, 5 + f); R('#ffe27a', x + 1, 35, 1, 3);
+    });
+  }
+
+  const X = [75, 120, 165], HERO = [TANK, HEAL, DPS], TAG = ['#4a78c2', '#43a06a', '#c0483d'];
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  let who = 0, mark = '!', step = 0, fast = 0, last = 0, hx = X[0];
+  function frame(now) {
+    const dt = Math.min(now - last, 100); last = now;
+    const fixed = still.matches, len = now < fast ? 320 : 1500;
+    step += dt;
+    if (!fixed && step > len) { step = 0; who = (who + 1) % 3; mark = Math.random() < .5 ? '!' : '?'; }
+    const p = fixed ? .6 : step / len, hit = p > .35;
+    hx += fixed ? 0 : (X[who] - hx) * Math.min(1, dt / (now < fast ? 40 : 90));
+    room(fixed ? 0 : now);
+    X.forEach((x, i) => {
+      const on = i === who && hit, hop = on && p < .55 ? 3 : 0, idle = !fixed && Math.floor(now / 500 + i) % 2;
+      R('rgba(0,0,0,.35)', x - 9, 84, 18, 3);
+      if (on) R(TAG[i], x - 9, 88, 18, 2);
+      sprite(HERO[i], x - 8, 67 - hop - idle);
+    });
+    // 手指:移動 → 往下點
+    const tap = p > .25 && p < .45 ? 5 : (!fixed && Math.floor(now / 250) % 2);
+    sprite(HAND, Math.round(hx) - 5, 48 + tap);
+    if (hit) {
+      const bx = X[who] + 8, by = p < .42 ? 46 : 43;
+      R(C.k, bx + 1, by, 14, 16); R(C.k, bx, by + 1, 16, 14); R(C.w, bx + 1, by + 1, 14, 14); R('#24358a', bx + 2, by + 2, 12, 12);
+      R(C.k, bx, by + 16, 5, 1); R(C.w, bx + 1, by + 14, 3, 2); R(C.k, bx, by + 14, 1, 3);
+      sprite(MARK[mark], bx + (mark === '!' ? 7 : 5), by + 4);
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  // 抽籤時手指快速亂點
+  ['draw', 'draw-m'].forEach(id => document.getElementById(id).addEventListener('click', () => {
+    if (document.getElementById('draw').disabled) fast = performance.now() + 1600;
+  }));
+})();
+</script>
+</body>
+</html>
